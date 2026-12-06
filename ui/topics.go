@@ -148,32 +148,11 @@ func (t *TopicsTab) loadData() {
 	seq := atomic.AddInt64(&t.loadSeq, 1)
 	cl := t.c.GetClient()
 
-	type qResult struct {
-		idx  int
-		days []client.Day
-		err  error
-	}
-	results := make(chan qResult, len(quarters))
-	sem := make(chan struct{}, 4)
-	var wg sync.WaitGroup
-	for i, q := range quarters {
-		wg.Add(1)
-		go func(i int, q client.Quarter) {
-			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			days, err := cl.GetJournalDates(groupID, subjectID, q.ID)
-			results <- qResult{i, days, err}
-		}(i, q)
-	}
-	wg.Wait()
-	close(results)
-
 	byQ := make([][]client.Day, len(quarters))
 	errs := make([]error, len(quarters))
-	for r := range results {
-		byQ[r.idx], errs[r.idx] = r.days, r.err
-	}
+	twoSidedPool(len(quarters), func(i int) {
+		byQ[i], errs[i] = cl.GetJournalDates(groupID, subjectID, quarters[i].ID)
+	})
 	var firstErr error
 	for _, err := range errs {
 		if err != nil && firstErr == nil {
@@ -239,7 +218,7 @@ func (t *TopicsTab) onSave() {
 		dialog.ShowInformation("Внимание", "Введите хотя бы одну тему или ДЗ", win)
 		return
 	}
-	msg := fmt.Sprintf("Даты: %d. Строк тем: %d, ДЗ: %d.\n\n⚠️ Существующие темы и ДЗ будут ПЕРЕЗАПИСАНЫ.\nПараллельных запросов: 4",
+	msg := fmt.Sprintf("Даты: %d. Строк тем: %d, ДЗ: %d.\n\n⚠️ Существующие темы и ДЗ будут ПЕРЕЗАПИСАНЫ.\nДва потока: один с начала списка, второй с конца.",
 		len(t.dates), len(topics), len(homework))
 	dialog.ShowConfirm("Сохранить темы и ДЗ за год", msg, func(ok bool) {
 		if !ok {
@@ -306,32 +285,20 @@ func (t *TopicsTab) executeSave(topics, homework []string) {
 		}
 	}()
 
-	work := make(chan job)
-	var wg sync.WaitGroup
-	for w := 0; w < 4; w++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for j := range work {
-				err := t.c.GetClient().UpdateAssignment(j.dateID, j.topic, j.hw, j.qid)
-				if err != nil {
-					atomic.AddInt64(&failCount, 1)
-					errMu.Lock()
-					if firstErr == nil {
-						firstErr = err
-					}
-					errMu.Unlock()
-				} else {
-					atomic.AddInt64(&okCount, 1)
-				}
+	twoSidedPool(len(jobs), func(i int) {
+		j := jobs[i]
+		err := t.c.GetClient().UpdateAssignment(j.dateID, j.topic, j.hw, j.qid)
+		if err != nil {
+			atomic.AddInt64(&failCount, 1)
+			errMu.Lock()
+			if firstErr == nil {
+				firstErr = err
 			}
-		}()
-	}
-	for _, j := range jobs {
-		work <- j
-	}
-	close(work)
-	wg.Wait()
+			errMu.Unlock()
+		} else {
+			atomic.AddInt64(&okCount, 1)
+		}
+	})
 	close(doneCh)
 	<-tickerStopped
 

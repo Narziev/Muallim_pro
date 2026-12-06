@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 	"strconv"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -250,31 +249,9 @@ func finalHasMark(value string) bool {
 
 func roundHalfUp(v float64) int { return int(math.Floor(v + 0.5)) }
 
-// finalWorkerPool runs count jobs with at most 4 concurrent workers.
+// finalWorkerPool runs jobs with two workers: one from the left, one from the right.
 func finalWorkerPool(count int, fn func(i int)) {
-	if count <= 0 {
-		return
-	}
-	workers := 4
-	if count < workers {
-		workers = count
-	}
-	jobs := make(chan int)
-	var wg sync.WaitGroup
-	for w := 0; w < workers; w++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for i := range jobs {
-				fn(i)
-			}
-		}()
-	}
-	for i := 0; i < count; i++ {
-		jobs <- i
-	}
-	close(jobs)
-	wg.Wait()
+	twoSidedPool(count, fn)
 }
 
 func semProp(dates [][]client.QuarterDates, qi int, last bool) int {
@@ -658,7 +635,7 @@ func (t *FinalGradesTab) onRecommend() {
 		"• Четверть — среднее оценок по предмету (половина округляется вверх).\n" +
 		"• Полугодие 1 = (Ч1 + Ч2) / 2, Полугодие 2 = (Ч3 + Ч4) / 2.\n" +
 		"• Годовая = (Ч1 + Ч2 + Ч3 + Ч4) / 4, половина вверх.\n" +
-		"• Существующие оценки НЕ перезаписываются.\n\nОбработка в 4 потока."
+		"• Существующие оценки НЕ перезаписываются.\n\nОбработка в 2 потока: один с начала списка, второй с конца."
 	dialog.ShowConfirm("Принять рекомендации", message, func(yes bool) {
 		if !yes {
 			t.busy.Store(false)

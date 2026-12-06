@@ -6,6 +6,7 @@ import (
 	"math/rand"
 	"strconv"
 	"strings"
+	"sync"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
@@ -140,6 +141,33 @@ func comboNames() []string {
 		names = append(names, c.Name)
 	}
 	return names
+}
+
+// twoSidedPool runs count jobs with exactly two workers: the first takes
+// jobs from the left (0, 1, 2...), the second from the right (count-1,
+// count-2...). They meet in the middle, so every index is handled once.
+func twoSidedPool(count int, fn func(i int)) {
+	if count <= 0 {
+		return
+	}
+	middle := (count + 1) / 2
+	var wg sync.WaitGroup
+	for side := 0; side < 2; side++ {
+		wg.Add(1)
+		go func(fromLeft bool) {
+			defer wg.Done()
+			if fromLeft {
+				for i := 0; i < middle; i++ {
+					fn(i)
+				}
+			} else {
+				for i := count - 1; i >= middle; i-- {
+					fn(i)
+				}
+			}
+		}(side == 0)
+	}
+	wg.Wait()
 }
 
 func randomGrade(min, max int) int {
