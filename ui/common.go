@@ -331,9 +331,25 @@ func (f *filters) load(controller Controller, onChanged func()) {
 		f.classSel.Options = groupNames(options.Groups)
 		f.classSel.Refresh()
 		if len(options.Groups) > 0 {
-			f.classSel.SetSelectedIndex(0)
+			withoutChange(f.classSel, func() { f.classSel.SetSelectedIndex(0) })
+			f.selectClass(f.classSel.Selected)
+			onChanged()
 		}
 	})
+}
+
+// withoutChange sets a Select value without firing its OnChanged callback.
+// Needed when one filter programmatically fills another: otherwise the
+// nested callback would select the first filter again and recurse forever.
+func withoutChange(sel *widget.Select, fn func()) {
+	if sel == nil {
+		fn()
+		return
+	}
+	old := sel.OnChanged
+	sel.OnChanged = nil
+	defer func() { sel.OnChanged = old }()
+	fn()
 }
 
 func groupNames(groups []client.JournalGroup) []string {
@@ -365,25 +381,30 @@ func (f *filters) selectClass(name string) {
 	for _, q := range group.Quarters {
 		quarters = append(quarters, q.Name)
 	}
-	f.subjectSel.ClearSelected()
-	f.subjectSel.Options = subjects
-	f.subjectSel.Refresh()
+	withoutChange(f.subjectSel, func() {
+		f.subjectSel.ClearSelected()
+		f.subjectSel.Options = subjects
+		f.subjectSel.Refresh()
+	})
 	if f.quarterSel != nil {
-		f.quarterSel.ClearSelected()
-		f.quarterSel.Options = quarters
-		f.quarterSel.Refresh()
-		var idx int
-		for i, q := range group.Quarters {
-			if q.CurrentQuarter {
-				idx = i
+		withoutChange(f.quarterSel, func() {
+			f.quarterSel.ClearSelected()
+			f.quarterSel.Options = quarters
+			f.quarterSel.Refresh()
+			idx := 0
+			for i, q := range group.Quarters {
+				if q.CurrentQuarter {
+					idx = i
+				}
 			}
-		}
-		if len(quarters) > 0 {
-			f.quarterSel.SetSelectedIndex(idx)
-		}
+			if len(quarters) > 0 {
+				f.quarterSel.SetSelectedIndex(idx)
+			}
+		})
 	}
 	if len(subjects) > 0 {
-		f.subjectSel.SetSelectedIndex(0)
+		withoutChange(f.subjectSel, func() { f.subjectSel.SetSelectedIndex(0) })
+		f.selectSubject(f.subjectSel.Selected)
 	}
 }
 

@@ -64,7 +64,9 @@ func NewTopicsTab(c Controller) *TopicsTab {
 			t.saveBtn.Disable()
 			t.updatePreview()
 		})
-		t.f.selectClass(name) // смена класса дёргает subjectSel -> onChanged
+		t.f.selectClass(name)
+		// selectClass выставляет предмет с подавленным callback — дёргаем вручную.
+		t.f.subjectSel.OnChanged(t.f.subjectSel.Selected)
 	}
 	t.f.subjectSel.OnChanged = func(name string) {
 		t.f.selectSubject(name)

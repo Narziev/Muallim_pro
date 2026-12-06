@@ -99,6 +99,18 @@ func NewFinalGradesTab(c Controller) *FinalGradesTab {
 			go t.loadData()
 		}
 	})
+	// The shared callback only starts loading; the actual filter state must be
+	// updated here, otherwise group/subject stay nil and nothing ever loads.
+	t.f.classSel.OnChanged = func(name string) {
+		t.f.selectClass(name)
+		t.f.subjectSel.OnChanged(t.f.subjectSel.Selected)
+	}
+	t.f.subjectSel.OnChanged = func(name string) {
+		t.f.selectSubject(name)
+		if t.f.ready() {
+			go t.loadData()
+		}
+	}
 
 	t.status = widget.NewLabel("Выберите класс и предмет")
 	t.table = widget.NewTable(
