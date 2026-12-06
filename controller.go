@@ -25,6 +25,7 @@ type AppController struct {
 	window      fyne.Window
 	apiClient   *client.MuallimClient
 	themeMode   int
+	fullscreen  bool
 	session     *SessionData
 	loginScreen *ui.LoginScreen
 }
@@ -44,7 +45,16 @@ func NewAppController() *AppController {
 
 func (ac *AppController) Run() {
 	ac.ShowLogin()
+	// Open maximized so the whole UI is visible at once; F11 toggles back.
+	ac.fullscreen = true
+	ac.window.SetFullScreen(true)
 	ac.window.ShowAndRun()
+}
+
+// ToggleFullscreen switches between maximized and normal window size (F11).
+func (ac *AppController) ToggleFullscreen() {
+	ac.fullscreen = !ac.fullscreen
+	ac.window.SetFullScreen(ac.fullscreen)
 }
 
 func sessionFilePath() string {
@@ -109,7 +119,13 @@ func (ac *AppController) GetClient() *client.MuallimClient { return ac.apiClient
 func (ac *AppController) GetWindow() fyne.Window           { return ac.window }
 
 func (ac *AppController) ShowLogin() {
-	ac.window.Canvas().SetOnTypedKey(nil)
+	// A tiny handler replaces the journal shortcuts after logout and keeps
+	// F11 working on the login screen.
+	ac.window.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) {
+		if ev.Name == fyne.KeyF11 {
+			ac.ToggleFullscreen()
+		}
+	})
 	ac.loginScreen = ui.NewLoginScreen(ac)
 	ac.window.SetContent(ac.loginScreen.Container())
 	ac.window.Canvas().Focus(ac.loginScreen.GetLoginEntry())

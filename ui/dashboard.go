@@ -314,6 +314,10 @@ func (d *Dashboard) onKey(ev *fyne.KeyEvent) {
 		d.deleteSelectedCell()
 	case fyne.KeyReturn, fyne.KeyEnter:
 		d.editSelectedCell()
+	case fyne.KeyF11:
+		if c, ok := d.controller.(interface{ ToggleFullscreen() }); ok {
+			c.ToggleFullscreen()
+		}
 	}
 }
 
