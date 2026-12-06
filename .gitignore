@@ -1,0 +1,5 @@
+release/
+muallim-pro
+muallim-pro.exe
+*.apk
+.muallim_pro_session.json

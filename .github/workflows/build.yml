@@ -1,0 +1,28 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+      - name: Check and build
+        run: |
+          go mod tidy
+          go vet -tags ci ./...
+          go build -tags ci -o muallim-pro .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: muallim-pro-linux-amd64
+          path: muallim-pro
