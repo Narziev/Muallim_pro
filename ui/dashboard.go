@@ -74,7 +74,7 @@ func (d *Dashboard) buildUI() {
 	d.filters = newFilters(d.controller, true, d.onFilterChanged)
 	filterBox := container.NewHBox(widget.NewLabel("Фильтры:"), d.filters.container(), d.refreshBtn, d.deleteBtn)
 
-	d.gradesContainer = container.NewVBox(widget.NewLabel("Выберите класс, предмет и четверть"))
+	d.gradesContainer = container.NewStack(widget.NewLabel("Выберите класс, предмет и четверть"))
 	d.journalPage = container.NewBorder(filterBox, nil, nil, nil, d.gradesContainer)
 
 	topics := NewTopicsTab(d.controller)
