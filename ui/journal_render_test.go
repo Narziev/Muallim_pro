@@ -38,7 +38,10 @@ func TestJournalTableRenders(t *testing.T) {
 		{AssignmentDate: "2026-12-02", WeekdayShortName: "ВТ"},
 		{AssignmentDate: "2026-12-03", WeekdayShortName: "СР"},
 	}
-	d.filters.group = &client.JournalGroup{ID: 1, Number: 5, Name: "Б"}
+	d.filters.group = &client.JournalGroup{ID: 1, Number: 5, Name: "Б", Subjects: []client.Subject{
+		{SubjectID: 1, SubjectName: "Русский язык", CurriculumPropertyID: 11},
+		{SubjectID: 2, SubjectName: "Алгебра", CurriculumPropertyID: 12},
+	}}
 	d.filters.subject = &client.Subject{SubjectID: 1, SubjectName: "Русский язык"}
 	d.filters.quarter = &client.Quarter{ID: 2, Name: "2 четверть"}
 	d.rebuildTable()
@@ -58,5 +61,16 @@ func TestJournalTableRenders(t *testing.T) {
 		} else {
 			t.Logf("найдено: %q", want)
 		}
+	}
+
+	// Choosing a subject must not reset it back to the first one.
+	d.filters.subjectSel.Options = []string{"Русский язык", "Алгебра"}
+	d.filters.subjectSel.Refresh()
+	d.filters.subjectSel.Selected = "Алгебра"
+	d.filters.subjectSel.OnChanged("Алгебра")
+	if d.filters.subject == nil || d.filters.subject.SubjectName != "Алгебра" {
+		t.Errorf("выбор предмета не применился: %+v", d.filters.subject)
+	} else {
+		t.Logf("выбор предмета применился: %s", d.filters.subject.SubjectName)
 	}
 }

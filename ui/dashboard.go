@@ -72,6 +72,20 @@ func (d *Dashboard) buildUI() {
 	d.deleteBtn.Disable()
 
 	d.filters = newFilters(d.controller, true, d.onFilterChanged)
+	// Each select updates only its own state; the shared callback just starts
+	// the load. Re-applying the class here would reset the subject choice.
+	d.filters.classSel.OnChanged = func(string) {
+		d.filters.selectClass(d.filters.classSel.Selected)
+		d.onFilterChanged()
+	}
+	d.filters.subjectSel.OnChanged = func(string) {
+		d.filters.selectSubject(d.filters.subjectSel.Selected)
+		d.onFilterChanged()
+	}
+	d.filters.quarterSel.OnChanged = func(string) {
+		d.filters.selectQuarter(d.filters.quarterSel.Selected)
+		d.onFilterChanged()
+	}
 	filterBox := container.NewHBox(widget.NewLabel("Фильтры:"), d.filters.container(), d.refreshBtn, d.deleteBtn)
 
 	d.gradesContainer = container.NewStack(widget.NewLabel("Выберите класс, предмет и четверть"))
@@ -145,18 +159,10 @@ func (d *Dashboard) highlightTab() {
 	}
 }
 
+// onFilterChanged starts the journal load once class+subject+quarter are set.
+// Filter state itself is applied by the per-select handlers in buildUI.
 func (d *Dashboard) onFilterChanged() {
-	f := d.filters
-	if f.classSel.Selected != "" {
-		f.selectClass(f.classSel.Selected)
-	}
-	if f.subjectSel.Selected != "" {
-		f.selectSubject(f.subjectSel.Selected)
-	}
-	if f.quarterSel != nil && f.quarterSel.Selected != "" {
-		f.selectQuarter(f.quarterSel.Selected)
-	}
-	if f.ready() {
+	if d.filters.ready() {
 		d.refreshBtn.Enable()
 		go d.loadData()
 	} else {
